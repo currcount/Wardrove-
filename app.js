@@ -1,7 +1,28 @@
 const DB_NAME="wardrobe-personal", DB_VERSION=1;
 let db, items=[], outfits=[], activeFilter="Todos", selected=new Set(), currentImage=null;
 const $=id=>document.getElementById(id);
-const categories=["Partes de arriba","Partes de abajo","Calzado","Abrigos","Accesorios"];
+const categories=["Abrigos","Chaquetas / cazadoras","Sobrecamisas","Camisas","Camisetas","Jerséis / sudaderas","Pantalones","Pantalones cortos","Calzado","Accesorios"];
+function categoryForLegacyItem(x){
+ const n=norm(x.name||"");
+ if(categories.includes(x.category))return x.category;
+ if(x.category==="Calzado"||x.category==="Accesorios")return x.category;
+ if(/sobrecamisa/.test(n))return "Sobrecamisas";
+ if(/abrigo|parka|plumifero|anorak/.test(n))return "Abrigos";
+ if(/cazadora|bomber|chaqueta|blazer|americana/.test(n))return "Chaquetas / cazadoras";
+ if(/camisa/.test(n))return "Camisas";
+ if(/camiseta|henley|top/.test(n))return "Camisetas";
+ if(/jersey|sudadera|hoodie|punto|cardigan|cardigan|polo/.test(n))return "Jerséis / sudaderas";
+ if(/bermuda|short|pantalon corto/.test(n))return "Pantalones cortos";
+ if(/pantalon|vaquero|jean|chino|jogger/.test(n))return "Pantalones";
+ if(x.category==="Partes de abajo")return "Pantalones";
+ if(x.category==="Partes de arriba")return "Camisetas";
+ return x.category||"Camisetas";
+}
+async function migrateCategories(){
+ let changed=false;
+ for(const item of items){const next=categoryForLegacyItem(item);if(item.category!==next){item.category=next;await put("items",item);changed=true;}}
+ return changed;
+}
 function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains("items"))d.createObjectStore("items",{keyPath:"id"});if(!d.objectStoreNames.contains("outfits"))d.createObjectStore("outfits",{keyPath:"id"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 function store(name,mode="readonly"){return db.transaction(name,mode).objectStore(name)}
 function all(name){return new Promise((res,rej)=>{const r=store(name).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
@@ -66,9 +87,9 @@ function norm(v=""){return String(v).toLowerCase().normalize("NFD").replace(/[\u
 function garmentKind(x){const n=norm(x.name),c=x.category;
  if(c==="Calzado")return "shoe";
  if(c==="Accesorios")return "accessory";
- if(c==="Partes de abajo"||/pantalon|vaquero|jean|chino|bermuda/.test(n))return "bottom";
- if(/cazadora|bomber|sobrecamisa|chaqueta|abrigo|parka|plumifero/.test(n)||c==="Abrigos")return "outer";
- if(/camiseta|sudadera|jersey|polo|henley|camisa|top/.test(n)||c==="Partes de arriba")return "top";
+ if(c==="Pantalones"||c==="Pantalones cortos"||/pantalon|vaquero|jean|chino|bermuda|short/.test(n))return "bottom";
+ if(["Abrigos","Chaquetas / cazadoras","Sobrecamisas"].includes(c)||/cazadora|bomber|sobrecamisa|chaqueta|abrigo|parka|plumifero|blazer/.test(n))return "outer";
+ if(["Camisas","Camisetas","Jerséis / sudaderas"].includes(c)||/camiseta|sudadera|jersey|polo|henley|camisa|top|hoodie/.test(n))return "top";
  return "other";
 }
 function colorFamily(x){const c=norm(x.color+" "+x.name);if(/marino|azul/.test(c))return "blue";if(/verde|oliva/.test(c))return "green";if(/marron|camel|beige|crudo|blanco roto|arena|taupe/.test(c))return "earth";if(/gris/.test(c))return "grey";if(/negro/.test(c))return "black";if(/burdeos|rojo/.test(c))return "red";if(/blanco/.test(c))return "white";return "neutral";}
@@ -163,4 +184,4 @@ pinGate.classList.remove("hidden");
 if(!window.crypto?.subtle){pinMsg("Este navegador no permite verificar el PIN de forma segura.",true);}
 else pinModeSet(localStorage.getItem(PIN_KEY)?"unlock":"setup");
 
-(async()=>{try{db=await openDB();items=await all("items");outfits=await all("outfits");refresh();if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});}catch(e){console.error(e);alert("No se pudo iniciar el almacenamiento local de esta aplicación.");}})();
+(async()=>{try{db=await openDB();items=await all("items");outfits=await all("outfits");await migrateCategories();items=await all("items");refresh();if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});}catch(e){console.error(e);alert("No se pudo iniciar el almacenamiento local de esta aplicación.");}})();

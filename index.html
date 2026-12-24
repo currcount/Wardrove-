@@ -52,10 +52,15 @@
       <div class="toolbar">
         <div class="filters" id="categoryFilters">
           <button class="chip selected" data-filter="Todos">Todo</button>
-          <button class="chip" data-filter="Partes de arriba">Arriba</button>
-          <button class="chip" data-filter="Partes de abajo">Abajo</button>
-          <button class="chip" data-filter="Calzado">Calzado</button>
           <button class="chip" data-filter="Abrigos">Abrigos</button>
+          <button class="chip" data-filter="Chaquetas / cazadoras">Chaquetas</button>
+          <button class="chip" data-filter="Sobrecamisas">Sobrecamisas</button>
+          <button class="chip" data-filter="Camisas">Camisas</button>
+          <button class="chip" data-filter="Camisetas">Camisetas</button>
+          <button class="chip" data-filter="Jerséis / sudaderas">Jerséis / sudaderas</button>
+          <button class="chip" data-filter="Pantalones">Pantalones</button>
+          <button class="chip" data-filter="Pantalones cortos">Cortos</button>
+          <button class="chip" data-filter="Calzado">Calzado</button>
           <button class="chip" data-filter="Accesorios">Accesorios</button>
         </div>
         <div class="sort-row">
@@ -137,7 +142,9 @@
       <input id="itemImage" type="file" accept="image/*" hidden>
       <div class="form-grid">
         <label class="field wide">Nombre de la prenda<input id="itemName" required maxlength="60" placeholder="Ej. Camisa Oxford blanca"></label>
-        <label class="field">Categoría<select id="itemCategory"><option>Partes de arriba</option><option>Partes de abajo</option><option>Calzado</option><option>Abrigos</option><option>Accesorios</option></select></label>
+        <label class="field">Categoría<select id="itemCategory">
+          <option>Abrigos</option><option>Chaquetas / cazadoras</option><option>Sobrecamisas</option><option>Camisas</option><option>Camisetas</option><option>Jerséis / sudaderas</option><option>Pantalones</option><option>Pantalones cortos</option><option>Calzado</option><option>Accesorios</option>
+        </select></label>
         <label class="field">Color<input id="itemColor" placeholder="Ej. Blanco"></label>
         <label class="field">Marca<input id="itemBrand" placeholder="Opcional"></label>
         <label class="field">Temporada<select id="itemSeason"><option>Todo el año</option><option>Primavera / Verano</option><option>Otoño / Invierno</option></select></label>
