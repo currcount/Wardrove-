@@ -11,7 +11,7 @@ function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.
 function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2300)}
 function imageURL(blob){return blob?URL.createObjectURL(blob):""}
-function refresh(){renderCloset();renderPicker();renderSaved();renderStats();}
+function refresh(){renderCloset();renderPicker();renderSaved();renderStats();if(!$("suggestionsPage").classList.contains("hidden"))renderSuggestions();}
 function renderCloset(){
  let list=items.filter(x=>activeFilter==="Todos"||x.category===activeFilter);
  const sort=$("sortSelect").value;
@@ -42,8 +42,8 @@ function navigate(page){
  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
  $(page+"Page").classList.remove("hidden");
- const titles={closet:["Armario","Todas tus prendas, en un solo lugar."],outfits:["Outfits","Construye combinaciones con tu colección."],saved:["Guardados","Tus looks favoritos."],profile:["Mi perfil","Tu colección, tus datos, tus reglas."]};
- $("pageTitle").textContent=titles[page][0];$("pageSubtitle").textContent=titles[page][1];
+ const titles={closet:["Armario","Todas tus prendas, en un solo lugar."],suggestions:["Sugerencias","Looks creados con tu propia colección."],outfits:["Outfits","Construye combinaciones con tu colección."],saved:["Guardados","Tus looks favoritos."],profile:["Mi perfil","Tu colección, tus datos, tus reglas."]};
+ $("pageTitle").textContent=titles[page][0];$("pageSubtitle").textContent=titles[page][1];if(page==="suggestions")renderSuggestions();
 }
 function openItem(){currentImage=null;$("itemForm").reset();$("imagePreview").hidden=true;$("uploadText").textContent="AÑADIR FOTOGRAFÍA";$("itemDialog").showModal();}
 function fileToBlob(file){return new Promise((resolve,reject)=>{if(!file)return resolve(null);const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const max=1400,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{URL.revokeObjectURL(url);resolve(blob||file)},"image/jpeg",.86)};img.onerror=()=>{URL.revokeObjectURL(url);resolve(file)};img.src=url;});}
@@ -60,6 +60,58 @@ $("closeOutfit").onclick=()=>$("outfitDialog").close();
 $("outfitForm").addEventListener("submit",async e=>{e.preventDefault();const o={id:uid(),name:$("outfitName").value.trim(),notes:$("outfitNotes").value.trim(),itemIds:[...selected],created:Date.now()};await put("outfits",o);outfits=await all("outfits");selected.clear();$("outfitDialog").close();refresh();navigate("saved");toast("Outfit guardado");});
 $("savedGrid").addEventListener("click",async e=>{const b=e.target.closest("[data-delete-outfit]");if(b&&confirm("¿Eliminar este outfit?")){await del("outfits",b.dataset.deleteOutfit);outfits=await all("outfits");renderSaved();renderStats();toast("Outfit eliminado");}});
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+// Local outfit suggestion engine: uses only garments already stored in IndexedDB.
+const suggestionState={shown:[],cycle:0};
+function norm(v=""){return String(v).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function garmentKind(x){const n=norm(x.name),c=x.category;
+ if(c==="Calzado")return "shoe";
+ if(c==="Accesorios")return "accessory";
+ if(c==="Partes de abajo"||/pantalon|vaquero|jean|chino|bermuda/.test(n))return "bottom";
+ if(/cazadora|bomber|sobrecamisa|chaqueta|abrigo|parka|plumifero/.test(n)||c==="Abrigos")return "outer";
+ if(/camiseta|sudadera|jersey|polo|henley|camisa|top/.test(n)||c==="Partes de arriba")return "top";
+ return "other";
+}
+function colorFamily(x){const c=norm(x.color+" "+x.name);if(/marino|azul/.test(c))return "blue";if(/verde|oliva/.test(c))return "green";if(/marron|camel|beige|crudo|blanco roto|arena|taupe/.test(c))return "earth";if(/gris/.test(c))return "grey";if(/negro/.test(c))return "black";if(/burdeos|rojo/.test(c))return "red";if(/blanco/.test(c))return "white";return "neutral";}
+function seasonOK(x,season){if(season==="all"||season==="auto")return true;const s=norm(x.season||"todo el ano");if(season==="warm")return !s.includes("otono")||s.includes("todo el ano");return !s.includes("primavera")||s.includes("todo el ano");}
+function colorScore(a,b){const x=colorFamily(a),y=colorFamily(b);if(x===y)return 1;if([x,y].includes("white")||[x,y].includes("neutral"))return 3;if((x==="blue"&&["earth","grey","black"].includes(y))||(y==="blue"&&["earth","grey","black"].includes(x)))return 3;if((x==="earth"&&["green","grey","black"].includes(y))||(y==="earth"&&["green","grey","black"].includes(x)))return 3;if((x==="red"&&["grey","blue","black","earth"].includes(y))||(y==="red"&&["grey","blue","black","earth"].includes(x)))return 2;return 0;}
+function suggestionCandidates(profile,season){
+ const usable=items.filter(x=>seasonOK(x,season));
+ const tops=usable.filter(x=>garmentKind(x)==="top"),bottoms=usable.filter(x=>garmentKind(x)==="bottom"),outers=usable.filter(x=>garmentKind(x)==="outer"),shoes=usable.filter(x=>garmentKind(x)==="shoe");
+ const results=[];
+ for(const top of tops)for(const bottom of bottoms){
+  if(colorScore(top,bottom)===0)continue;
+  let outerChoices=profile==="C"?[null]:[...outers,null];
+  for(const outer of outerChoices){if(outer&&colorScore(outer,bottom)===0)continue;
+   let shoeChoices=shoes.length?[...shoes,null]:[null];
+   for(const shoe of shoeChoices){if(shoe&&colorScore(shoe,bottom)===0)continue;
+    const chosen=[top,bottom,outer,shoe].filter(Boolean);if(new Set(chosen.map(x=>x.id)).size!==chosen.length)continue;
+    let score=colorScore(top,bottom)+ (outer?colorScore(outer,bottom):0)+(shoe?colorScore(shoe,bottom):0);
+    const names=chosen.map(x=>norm(x.name)).join(" ");
+    if(profile==="A"){if(outer)score+=3;if(/jersey|polo/.test(names))score+=2;if(/pantalon pinza|pantalon traje/.test(names))score+=2;if(/sudadera/.test(norm(top.name)))score-=2;}
+    if(profile==="B"){if(outer)score+=2;if(/sobrecamisa|cazadora/.test(names))score+=1;}
+    if(profile==="C"){if(/sudadera|camiseta/.test(norm(top.name)))score+=3;if(!outer)score+=2;}
+    results.push({items:chosen,score,profile});
+   }
+  }
+ }
+ results.sort((a,b)=>b.score-a.score);
+ const unique=[],seen=new Set();for(const r of results){const key=r.items.map(x=>x.id).sort().join("|");if(!seen.has(key)){seen.add(key);unique.push(r);}}
+ return unique;
+}
+function renderSuggestions(){
+ const profile=$("suggestionProfile").value,season=$("suggestionSeason").value;
+ const pool=suggestionCandidates(profile,season);const result=$("suggestionResults");
+ const filtered=pool.filter(x=>!suggestionState.shown.includes(x.items.map(i=>i.id).sort().join("|")));
+ const picks=(filtered.length?filtered:pool).slice(0,4);suggestionState.shown=picks.map(x=>x.items.map(i=>i.id).sort().join("|"));
+ if(!picks.length){result.innerHTML='<div class="suggestion-empty">Todavía no hay suficientes prendas compatibles para crear conjuntos de este perfil. Añade alguna prenda de arriba o de abajo y vuelve a probar.</div>';}
+ else result.innerHTML=picks.map((r,i)=>{const label=profile==="A"?"CASUAL ELEGANTE":profile==="B"?"INFORMAL":"CASUAL CÓMODO";const reason=profile==="A"?"Una combinación cuidada de prendas versátiles, con una capa exterior cuando está disponible.":profile==="B"?"Un conjunto relajado que mantiene una apariencia coordinada.":"Una propuesta sencilla y cómoda con prendas de uso diario.";return `<article class="suggestion-card"><div class="suggestion-card-head"><div><h3>Propuesta ${i+1}</h3><p class="reason">${reason}</p></div><span class="suggestion-tag">${label}</span></div><div class="suggestion-items">${r.items.map(x=>`<div class="suggestion-item">${x.image?`<img src="${imageURL(x.image)}" alt="${esc(x.name)}">`:'<div class="suggestion-placeholder">＋</div>'}<strong>${esc(x.name)}</strong><span>${esc(x.color||x.category)}</span></div>`).join("")}</div></article>`}).join("");
+ const missing=[];if(!items.some(x=>garmentKind(x)==="shoe"))missing.push("calzado: no hay zapatos registrados, así que los looks se generan sin sugerir zapatos concretos");if(!items.some(x=>/sobrecamisa/.test(norm(x.name))))missing.push("sobrecamisa: ampliaría las opciones del perfil informal");if(!items.some(x=>/camiseta/.test(norm(x.name))&&/negro|crudo|gris/.test(norm(x.color))))missing.push("camisetas negras, grises o crudas: darían más combinaciones de capas");if(!items.some(x=>/vaquero/.test(norm(x.name))&&/oscuro|azul/.test(norm(x.color))))missing.push("vaquero oscuro: sería una base muy versátil");
+ $("wardrobeGaps").textContent=missing.length?"Oportunidades detectadas: "+missing.join("; ")+".":"Tu colección ya cubre varias bases. Añade más prendas solo si quieres ampliar la variedad de combinaciones.";
+}
+$("suggestionProfile").addEventListener("change",()=>{suggestionState.shown=[];renderSuggestions();});
+$("suggestionSeason").addEventListener("change",()=>{suggestionState.shown=[];renderSuggestions();});
+$("refreshSuggestions").addEventListener("click",()=>{suggestionState.shown=[];renderSuggestions();});
+
 function blobToData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});}
 function dataToBlob(data){if(!data)return null;const [head,body]=data.split(",");const mime=(head.match(/:(.*?);/)||[])[1]||"image/jpeg";const bin=atob(body);const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:mime});}
 $("exportData").onclick=async()=>{const exportItems=await Promise.all(items.map(async x=>({...x,image:x.image?await blobToData(x.image):null})));const payload={app:"WARDROBE",version:1,exportedAt:new Date().toISOString(),items:exportItems,outfits};const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`wardrobe-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url);toast("Copia de seguridad exportada");};

@@ -42,6 +42,7 @@
 
     <nav class="tabs" aria-label="Navegación principal">
       <button class="tab active" data-page="closet">ARMARIO</button>
+      <button class="tab" data-page="suggestions">SUGERENCIAS</button>
       <button class="tab" data-page="outfits">OUTFITS</button>
       <button class="tab" data-page="saved">GUARDADOS</button>
       <button class="tab" data-page="profile">PERFIL</button>
@@ -73,6 +74,17 @@
         <p>Añade tu primera prenda y crea tu catálogo personal.</p>
         <button class="primary-btn" id="emptyAdd">AÑADIR PRIMERA PRENDA</button>
       </div>
+    </section>
+
+    <section id="suggestionsPage" class="page hidden">
+      <div class="section-head"><div><p class="eyebrow">COMBINACIONES PARA TI</p><h2>Descubre qué ponerte</h2></div><button class="primary-btn small" id="refreshSuggestions">OTRAS IDEAS</button></div>
+      <p class="suggestion-intro">Looks creados con las prendas que ya tienes en tu armario.</p>
+      <div class="suggestion-controls">
+        <label>ESTILO<select id="suggestionProfile"><option value="A">A · Casual elegante</option><option value="B">B · Informal</option><option value="C">C · Casual cómodo</option></select></label>
+        <label>TEMPORADA<select id="suggestionSeason"><option value="auto">Automática</option><option value="all">Todas</option><option value="warm">Primavera / verano</option><option value="cold">Otoño / invierno</option></select></label>
+      </div>
+      <div id="suggestionResults" class="suggestion-results"></div>
+      <div class="settings-card suggestion-gaps"><p class="eyebrow">EVOLUCIÓN DEL ARMARIO</p><h2>Qué podrías incorporar</h2><p id="wardrobeGaps">Analizando las categorías de tu colección…</p></div>
     </section>
 
     <section id="outfitsPage" class="page hidden">
