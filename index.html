@@ -10,6 +10,24 @@
   <title>WARDROBE — Armario personal</title>
 </head>
 <body>
+
+<section id="pinGate" class="pin-gate" aria-label="Bloqueo de WARDROBE">
+  <div class="pin-panel">
+    <div class="pin-brand">WARDROBE<span>.</span></div>
+    <p class="eyebrow" id="pinEyebrow">ACCESO PRIVADO</p>
+    <h1 id="pinTitle">Introduce tu PIN</h1>
+    <p class="pin-description" id="pinDescription">Desbloquea tu armario personal.</p>
+    <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="pin-keypad">
+      <button type="button" data-pin="1">1</button><button type="button" data-pin="2">2</button><button type="button" data-pin="3">3</button>
+      <button type="button" data-pin="4">4</button><button type="button" data-pin="5">5</button><button type="button" data-pin="6">6</button>
+      <button type="button" data-pin="7">7</button><button type="button" data-pin="8">8</button><button type="button" data-pin="9">9</button>
+      <button type="button" class="pin-muted" data-pin="clear">BORRAR</button><button type="button" data-pin="0">0</button><button type="button" class="pin-enter" data-pin="enter">↵</button>
+    </div>
+    <p class="pin-message" id="pinMessage" role="status">Usa seis números.</p>
+  </div>
+</section>
+
   <header class="topbar">
     <a class="wordmark" href="#" aria-label="Inicio">WARDROBE<span>.</span></a>
     <button class="icon-btn" id="quickAdd" aria-label="Añadir prenda">＋</button>

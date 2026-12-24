@@ -64,4 +64,51 @@ function blobToData(blob){return new Promise((resolve,reject)=>{const r=new File
 function dataToBlob(data){if(!data)return null;const [head,body]=data.split(",");const mime=(head.match(/:(.*?);/)||[])[1]||"image/jpeg";const bin=atob(body);const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return new Blob([arr],{type:mime});}
 $("exportData").onclick=async()=>{const exportItems=await Promise.all(items.map(async x=>({...x,image:x.image?await blobToData(x.image):null})));const payload={app:"WARDROBE",version:1,exportedAt:new Date().toISOString(),items:exportItems,outfits};const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`wardrobe-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url);toast("Copia de seguridad exportada");};
 $("importData").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.app!=="WARDROBE"||!Array.isArray(data.items)||!Array.isArray(data.outfits))throw new Error("Formato no válido");if(!confirm("La importación sustituirá el contenido actual de este armario. ¿Continuar?"))return;const tx=db.transaction(["items","outfits"],"readwrite");tx.objectStore("items").clear();tx.objectStore("outfits").clear();for(const x of data.items)tx.objectStore("items").put({...x,image:dataToBlob(x.image)});for(const o of data.outfits)tx.objectStore("outfits").put(o);tx.oncomplete=async()=>{items=await all("items");outfits=await all("outfits");selected.clear();refresh();toast("Copia restaurada correctamente");};tx.onerror=()=>toast("No se pudo importar la copia");}catch(err){alert("No se ha podido importar: "+err.message)}e.target.value="";});
+
+// PIN local: stores only a PBKDF2 hash and salt, never the PIN itself.
+const PIN_KEY="wardrobe-pin-v1";let pinDigits="",pinMode="unlock",pendingPin="";
+const pinGate=$("pinGate"),pinMessage=$("pinMessage");
+function pinMsg(s,error=false){pinMessage.textContent=s;pinMessage.classList.toggle("error",error);}
+function pinDots(){ $("pinDots").querySelectorAll("i").forEach((d,i)=>d.classList.toggle("filled",i<pinDigits.length));}
+function pinModeSet(mode){
+ pinMode=mode;pinDigits="";pinDots();
+ $("pinTitle").textContent=mode==="setup"?"Crea tu PIN":mode==="confirm"?"Confirma tu PIN":"Introduce tu PIN";
+ $("pinEyebrow").textContent=mode==="setup"?"CONFIGURACIÓN INICIAL":"ACCESO PRIVADO";
+ $("pinDescription").textContent=mode==="setup"?"Elige seis números para proteger tu armario.":mode==="confirm"?"Escribe de nuevo los seis números.":"Desbloquea tu armario personal.";
+ pinMsg(mode==="setup"?"Evita fechas de nacimiento o números fáciles.":"Usa seis números.");
+}
+function hex(bytes){return [...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");}
+function unhex(s){return new Uint8Array(s.match(/.{1,2}/g).map(x=>parseInt(x,16)));}
+async function makePinHash(pin,saltHex){
+ const salt=saltHex?unhex(saltHex):crypto.getRandomValues(new Uint8Array(16));
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:180000,hash:"SHA-256"},key,256);
+ return {salt:hex(salt),hash:hex(new Uint8Array(bits))};
+}
+function sameHash(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
+function unlockPin(){pinGate.classList.add("hidden");}
+async function submitPin(){
+ if(pinDigits.length!==6){pinMsg("Introduce los seis números.",true);return;}
+ try{
+  if(pinMode==="setup"){pendingPin=pinDigits;pinModeSet("confirm");return;}
+  if(pinMode==="confirm"){
+   if(!sameHash(pinDigits,pendingPin)){pendingPin="";pinModeSet("setup");pinMsg("Los PIN no coinciden. Prueba otra vez.",true);return;}
+   localStorage.setItem(PIN_KEY,JSON.stringify(await makePinHash(pinDigits)));pendingPin="";unlockPin();return;
+  }
+  const saved=JSON.parse(localStorage.getItem(PIN_KEY)||"null");
+  if(!saved){pinModeSet("setup");return;}
+  const result=await makePinHash(pinDigits,saved.salt);
+  if(sameHash(result.hash,saved.hash))unlockPin();else{pinDigits="";pinDots();pinMsg("PIN incorrecto. Inténtalo de nuevo.",true);}
+ }catch(e){pinMsg("No se pudo verificar el PIN en este navegador.",true);}
+}
+document.querySelector(".pin-keypad").addEventListener("click",e=>{
+ const b=e.target.closest("[data-pin]");if(!b)return;const a=b.dataset.pin;
+ if(a==="clear"){pinDigits=pinDigits.slice(0,-1);pinDots();return;}
+ if(a==="enter"){submitPin();return;}
+ if(pinDigits.length<6){pinDigits+=a;pinDots();if(pinDigits.length===6)setTimeout(submitPin,120);}
+});
+pinGate.classList.remove("hidden");
+if(!window.crypto?.subtle){pinMsg("Este navegador no permite verificar el PIN de forma segura.",true);}
+else pinModeSet(localStorage.getItem(PIN_KEY)?"unlock":"setup");
+
 (async()=>{try{db=await openDB();items=await all("items");outfits=await all("outfits");refresh();if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});}catch(e){console.error(e);alert("No se pudo iniciar el almacenamiento local de esta aplicación.");}})();
