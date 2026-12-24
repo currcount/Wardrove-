@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4f0">
+  <meta name="description" content="Tu armario digital personal">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>WARDROBE — Armario personal</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="#" aria-label="Inicio">WARDROBE<span>.</span></a>
+    <button class="icon-btn" id="quickAdd" aria-label="Añadir prenda">＋</button>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p class="eyebrow">TU COLECCIÓN PERSONAL</p>
+      <h1 id="pageTitle">Armario</h1>
+      <p class="subline" id="pageSubtitle">Todas tus prendas, en un solo lugar.</p>
+    </section>
+
+    <nav class="tabs" aria-label="Navegación principal">
+      <button class="tab active" data-page="closet">ARMARIO</button>
+      <button class="tab" data-page="outfits">OUTFITS</button>
+      <button class="tab" data-page="saved">GUARDADOS</button>
+      <button class="tab" data-page="profile">PERFIL</button>
+    </nav>
+
+    <section id="closetPage" class="page">
+      <div class="toolbar">
+        <div class="filters" id="categoryFilters">
+          <button class="chip selected" data-filter="Todos">Todo</button>
+          <button class="chip" data-filter="Partes de arriba">Arriba</button>
+          <button class="chip" data-filter="Partes de abajo">Abajo</button>
+          <button class="chip" data-filter="Calzado">Calzado</button>
+          <button class="chip" data-filter="Abrigos">Abrigos</button>
+          <button class="chip" data-filter="Accesorios">Accesorios</button>
+        </div>
+        <div class="sort-row">
+          <span id="itemCount">0 PRENDAS</span>
+          <select id="sortSelect" aria-label="Ordenar prendas">
+            <option value="newest">Más recientes</option>
+            <option value="name">Nombre</option>
+            <option value="category">Categoría</option>
+          </select>
+        </div>
+      </div>
+      <div id="clothingGrid" class="product-grid"></div>
+      <div id="emptyCloset" class="empty-state">
+        <div class="empty-mark">＋</div>
+        <h2>Tu armario empieza aquí</h2>
+        <p>Añade tu primera prenda y crea tu catálogo personal.</p>
+        <button class="primary-btn" id="emptyAdd">AÑADIR PRIMERA PRENDA</button>
+      </div>
+    </section>
+
+    <section id="outfitsPage" class="page hidden">
+      <div class="section-head">
+        <div><p class="eyebrow">COMBINA A TU MANERA</p><h2>Crear outfit</h2></div>
+        <button class="primary-btn small" id="saveOutfit">GUARDAR LOOK</button>
+      </div>
+      <div class="outfit-canvas">
+        <div class="canvas-heading"><span>NUEVA COMBINACIÓN</span><span id="selectedCount">0 SELECCIONADAS</span></div>
+        <div id="outfitSelection" class="selection-grid">
+          <p class="canvas-empty">Selecciona prendas del catálogo para construir tu conjunto.</p>
+        </div>
+      </div>
+      <div class="section-head compact"><div><p class="eyebrow">SELECCIONA PRENDAS</p><h2>Tu colección</h2></div></div>
+      <div id="outfitPicker" class="product-grid"></div>
+    </section>
+
+    <section id="savedPage" class="page hidden">
+      <div class="section-head"><div><p class="eyebrow">TUS COMBINACIONES</p><h2>Looks guardados</h2></div></div>
+      <div id="savedGrid" class="outfit-grid"></div>
+      <div id="emptySaved" class="empty-state"><div class="empty-mark">◇</div><h2>Aún no hay looks guardados</h2><p>Combina tus prendas y guarda tus outfits favoritos.</p></div>
+    </section>
+
+    <section id="profilePage" class="page hidden">
+      <div class="stats-grid">
+        <div class="stat"><strong id="statItems">0</strong><span>PRENDAS</span></div>
+        <div class="stat"><strong id="statOutfits">0</strong><span>OUTFITS</span></div>
+        <div class="stat"><strong id="statCategories">0</strong><span>CATEGORÍAS</span></div>
+      </div>
+      <div class="settings-card">
+        <p class="eyebrow">DATOS Y PRIVACIDAD</p>
+        <h2>Tu armario es tuyo.</h2>
+        <p>La información se guarda en este dispositivo. Exporta una copia para conservar tus prendas y looks o trasladarlos a otro móvil.</p>
+        <button class="primary-btn full" id="exportData">EXPORTAR COPIA DE SEGURIDAD</button>
+        <label class="secondary-btn full file-label">IMPORTAR COPIA DE SEGURIDAD<input type="file" id="importData" accept="application/json,.json"></label>
+        <p class="fineprint">Consejo: guarda periódicamente el archivo de copia de seguridad en Google Drive u otro lugar seguro.</p>
+      </div>
+      <div class="settings-card">
+        <p class="eyebrow">INSTALACIÓN</p>
+        <h2>En tu pantalla de inicio</h2>
+        <p>Cuando abras esta web desde Chrome en Android, pulsa el menú ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio».</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="itemDialog">
+    <form id="itemForm" method="dialog">
+      <div class="dialog-head"><div><p class="eyebrow">NUEVA PIEZA</p><h2>Añadir prenda</h2></div><button type="button" class="close-btn" id="closeItem">×</button></div>
+      <label class="upload-box" for="itemImage"><span class="upload-symbol">＋</span><span id="uploadText">AÑADIR FOTOGRAFÍA</span><img id="imagePreview" alt="" hidden></label>
+      <input id="itemImage" type="file" accept="image/*" hidden>
+      <div class="form-grid">
+        <label class="field wide">Nombre de la prenda<input id="itemName" required maxlength="60" placeholder="Ej. Camisa Oxford blanca"></label>
+        <label class="field">Categoría<select id="itemCategory"><option>Partes de arriba</option><option>Partes de abajo</option><option>Calzado</option><option>Abrigos</option><option>Accesorios</option></select></label>
+        <label class="field">Color<input id="itemColor" placeholder="Ej. Blanco"></label>
+        <label class="field">Marca<input id="itemBrand" placeholder="Opcional"></label>
+        <label class="field">Temporada<select id="itemSeason"><option>Todo el año</option><option>Primavera / Verano</option><option>Otoño / Invierno</option></select></label>
+      </div>
+      <button class="primary-btn full submit-btn" type="submit">GUARDAR PRENDA</button>
+    </form>
+  </dialog>
+
+  <dialog id="outfitDialog">
+    <form id="outfitForm" method="dialog">
+      <div class="dialog-head"><div><p class="eyebrow">TU COMBINACIÓN</p><h2>Guardar outfit</h2></div><button type="button" class="close-btn" id="closeOutfit">×</button></div>
+      <label class="field">Nombre del look<input id="outfitName" required placeholder="Ej. Casual de diario"></label>
+      <label class="field">Notas<textarea id="outfitNotes" rows="3" placeholder="Opcional: ocasión, ideas..."></textarea></label>
+      <button class="primary-btn full" type="submit">GUARDAR LOOK</button>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
